@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { TradeSelect } from "@/components/TradeSelect";
 import { createTrainingUser } from "../actions";
 import { TemporaryPasswordField } from "../temporary-password-control";
@@ -11,6 +11,10 @@ export function CreateUserForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [welcomeMessage, setWelcomeMessage] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
+  const welcomeDialog = useRef<HTMLDialogElement>(null);
+  const messageField = useRef<HTMLTextAreaElement>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,18 +38,28 @@ export function CreateUserForm() {
     }
   }
 
-  function draftWelcomeEmail(email: string) {
-    const recipient = encodeURIComponent(email).replace("%40", "@");
-    const subject = encodeURIComponent("Welcome to Tacoma Power Apprentice Tool Training");
+  function showWelcomeMessage(displayName: string, email: string) {
     const signInUrl = new URL("/login", window.location.origin).href;
-    const body = encodeURIComponent([
-      "Hi,",
+    setCopyStatus("");
+    setWelcomeMessage([
+      `Hi ${displayName},`,
       "Your Tacoma Power Apprentice Tool Training account is ready.",
-      `Sign in at ${signInUrl} with your work email (${email}) and the temporary password shared with you separately.`,
-      "After signing in, go to Profile → Change Password to choose your own password.",
+      `1. Go to ${signInUrl} and sign in with these credentials:\nEmail: ${email}\nTemporary password: ${password}`,
+      "2. After signing in, go to Profile → Change Password and choose your own password.",
       "Reply to this email if you need help getting started."
-    ].join("\r\n\r\n"));
-    window.location.href = `mailto:${recipient}?subject=${subject}&body=${body}`;
+    ].join("\n\n"));
+    welcomeDialog.current?.showModal();
+  }
+
+  async function copyWelcomeMessage() {
+    try {
+      await navigator.clipboard.writeText(welcomeMessage);
+      setCopyStatus("Welcome message copied.");
+    } catch {
+      messageField.current?.focus();
+      messageField.current?.select();
+      setCopyStatus("The message is selected. Use your device’s Copy command.");
+    }
   }
 
   if (account) {
@@ -54,15 +68,33 @@ export function CreateUserForm() {
         <p className="admin-save-status" role="status">Account created for {account.displayName} ({account.email}).</p>
         {password && (
           <>
-            <p className="muted">Share the temporary password privately before hiding it or leaving this page.</p>
+            <p className="muted">Copy the welcome message before hiding the temporary password or leaving this page.</p>
             <TemporaryPasswordField password={password} />
-            <button className="button secondary" type="button" onClick={() => setPassword("")}>Hide Password</button>
+            <div className="admin-actions">
+              <button className="button" type="button" onClick={() => showWelcomeMessage(account.displayName, account.email)}>
+                View Welcome Message
+              </button>
+              <button className="button secondary" type="button" onClick={() => setPassword("")}>Hide Password</button>
+            </div>
+            <dialog
+              className="card admin-welcome-dialog"
+              ref={welcomeDialog}
+              aria-labelledby="welcome-message-title"
+              onClose={() => setWelcomeMessage("")}
+            >
+              <div className="grid">
+                <h2 id="welcome-message-title">Welcome Message</h2>
+                <textarea aria-label="Welcome message" rows={12} ref={messageField} value={welcomeMessage} readOnly />
+                <div className="admin-actions">
+                  <button className="button" type="button" onClick={copyWelcomeMessage}>Copy Message</button>
+                  <button className="button secondary" type="button" onClick={() => welcomeDialog.current?.close()}>Close</button>
+                </div>
+                {copyStatus && <p className="muted" role="status">{copyStatus}</p>}
+              </div>
+            </dialog>
           </>
         )}
         <div className="admin-actions">
-          <button className="button secondary" type="button" onClick={() => draftWelcomeEmail(account.email)}>
-            Draft Welcome Email
-          </button>
           <button className="button secondary" type="button" onClick={() => {
             setPassword("");
             setAccount(null);

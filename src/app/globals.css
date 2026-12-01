@@ -378,6 +378,21 @@
   justify-content: flex-start;
 }
 
+.admin-welcome-dialog {
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  color: var(--foreground);
+}
+
+.admin-welcome-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.admin-welcome-dialog h2,
+.admin-welcome-dialog p {
+  margin: 0;
+}
+
 .admin-photo-field {
   border-top: 1px solid var(--border);
   padding-top: 1rem;

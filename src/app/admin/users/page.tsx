@@ -23,6 +23,7 @@ export default async function UsersPage() {
           <h1>Users</h1>
           <p className="muted">Inactive users retain their training history and lose access to training.</p>
         </div>
+        <Link className="button" href="/admin/users/new">Create User</Link>
       </div>
       {error ? <p className="warning" role="alert">Users could not be loaded. Refresh to try again.</p> :
         users.length ? (

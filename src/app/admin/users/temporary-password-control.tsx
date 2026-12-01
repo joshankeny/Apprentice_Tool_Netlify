@@ -3,6 +3,22 @@
 import { useState } from "react";
 import { setTemporaryPassword } from "./actions";
 
+export function TemporaryPasswordField({ password }: { password: string }) {
+  return (
+    <label>
+      Temporary password
+      <input
+        type="text"
+        value={password}
+        readOnly
+        autoComplete="off"
+        spellCheck={false}
+        onFocus={(event) => event.currentTarget.select()}
+      />
+    </label>
+  );
+}
+
 export function TemporaryPasswordControl({
   userId,
   displayName
@@ -37,17 +53,7 @@ export function TemporaryPasswordControl({
     return (
       <div className="card grid">
         <p className="muted">Share this password privately before closing. The learner can change it in Profile.</p>
-        <label>
-          Temporary password
-          <input
-            type="text"
-            value={password}
-            readOnly
-            autoComplete="off"
-            spellCheck={false}
-            onFocus={(event) => event.currentTarget.select()}
-          />
-        </label>
+        <TemporaryPasswordField password={password} />
         <button className="button secondary" type="button" onClick={() => setPassword("")}>
           Hide Password
         </button>

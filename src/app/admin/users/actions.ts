@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
+import { isTrade } from "@/lib/trades";
 
 type Result = { kind: "success" | "error"; message: string } | null;
 
@@ -74,6 +75,57 @@ export async function manageUser(id: string, _previous: Result, form: FormData):
 
 type TemporaryPasswordResult = { password: string } | { error: string };
 
+function createAuthAdminClient() {
+  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
+  if (!secretKey?.startsWith("sb_secret_")) return null;
+
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+  });
+}
+
+function generateTemporaryPassword() {
+  return `Aa9!${randomBytes(18).toString("base64url")}`;
+}
+
+type CreateUserResult = { email: string; displayName: string; password: string } | { error: string };
+
+export async function createTrainingUser(form: FormData): Promise<CreateUserResult> {
+  await requireAdmin();
+
+  const fields = z.object({
+    displayName: z.string().trim().min(1).max(120),
+    email: z.string().trim().max(254).pipe(z.email())
+  }).safeParse({ displayName: form.get("displayName"), email: form.get("email") });
+  const trade = form.get("trade");
+  if (!fields.success || !isTrade(trade)) {
+    return { error: "Enter a display name, a valid work email, and a trade." };
+  }
+
+  const authAdmin = createAuthAdminClient();
+  if (!authAdmin) return { error: "Set the server-side SUPABASE_SECRET_KEY to enable account creation." };
+
+  const { displayName, email } = fields.data;
+  const password = generateTemporaryPassword();
+  const { data, error } = await authAdmin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { display_name: displayName, trade }
+  });
+
+  if (error?.code === "email_exists" || error?.code === "user_already_exists") {
+    return { error: "A user with this email already exists. Find them in Users to manage their access." };
+  }
+  if (error || !data.user) {
+    return { error: "The app could not confirm account creation. Check Users before trying again." };
+  }
+
+  revalidatePath("/admin/users");
+  revalidatePath("/admin/learner-progress");
+  return { email: data.user.email ?? email, displayName, password };
+}
+
 export async function setTemporaryPassword(id: string): Promise<TemporaryPasswordResult> {
   const { supabase, userId } = await requireAdmin();
   if (!z.uuid().safeParse(id).success || id === userId) {
@@ -90,16 +142,12 @@ export async function setTemporaryPassword(id: string): Promise<TemporaryPasswor
   if (profileError) return { error: "Could not confirm the learner account. Refresh and try again." };
   if (!target) return { error: "Temporary passwords are available for active learners only." };
 
-  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
-  if (!secretKey?.startsWith("sb_secret_")) {
+  const authAdmin = createAuthAdminClient();
+  if (!authAdmin) {
     return { error: "Set the server-side SUPABASE_SECRET_KEY to enable temporary passwords." };
   }
 
-  const authAdmin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, secretKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
-  });
-
-  const password = `Aa9!${randomBytes(18).toString("base64url")}`;
+  const password = generateTemporaryPassword();
   const { data, error } = await authAdmin.auth.admin.updateUserById(target.id, { password });
   if (error || !data.user) {
     return { error: "Supabase could not confirm the password reset. Try again before sharing a password." };

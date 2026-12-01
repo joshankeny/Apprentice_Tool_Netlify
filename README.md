@@ -89,6 +89,7 @@ Routine tool and photo updates are saved from the web app.
 - **Tools** opens the existing catalog and photo editor.
 - **Scenarios** lets admins add or edit a use case, select all correct tools, and choose Draft, Published, or Archived. Publishing requires at least one published tool. Quiz generation also needs enough other tools to build answer choices.
 - **Users** lets admins change display names and account status. Deactivation preserves history and blocks app and training access. An admin cannot deactivate their own account.
+- **Create User** adds a learner using their display name, work email, and trade. Share the generated temporary password privately before leaving the page. **Draft Welcome Email** opens your mail app with the sign-in link and instructions to change the password in **Profile → Change Password**. Review and send the draft from your mail app.
 - **Promote to Admin** grants full admin access to an active learner. Confirm the account before promoting it. The learner can refresh the app to see the Admin menu.
 - **Set Temporary Password** replaces the password for an active learner and shows the generated password once. Share it directly with the learner through an approved private channel. After signing in, they can replace it under **Profile → Change Password**. The temporary password remains valid until it is changed.
 - **Send Password Reset** remains available for projects with working recovery email delivery.
@@ -96,10 +97,11 @@ Routine tool and photo updates are saved from the web app.
 ### One-time deployment setup
 
 1. Apply `supabase/migrations/20261124_000004_admin_management.sql` to the existing Supabase project before deploying the app changes.
-2. For direct admin resets, create a secret key in Supabase **Project Settings → API Keys** and set it as a sensitive, server-only Vercel environment variable named `SUPABASE_SECRET_KEY`. Deploy after adding it.
+2. For account creation and direct admin resets, set a Supabase secret key from **Project Settings → API Keys** as the sensitive, server-only Vercel variable `SUPABASE_SECRET_KEY`. If direct admin resets already work, reuse the configured key.
 3. For email resets, in Supabase **Authentication → URL Configuration**, add `https://apprentice-tool.vercel.app/auth/reset-password` to **Redirect URLs**. Also add the exact preview URL with that path if testing password reset on a Vercel preview.
 4. If you use email resets, after deployment edit the **Reset Password** email template in Supabase **Authentication → Email Templates**. Use `{{ .RedirectTo }}?token_hash={{ .TokenHash }}` as the reset button link. This sends the user directly to the reset form, where the app checks the link when the user submits a new password.
 5. To test email resets, request a fresh email from **Admin → Users → Send Password Reset** for an approved test account. Test that the user can set a password and sign in with it.
+6. To make access admin-managed, open the existing Supabase project, go to **Authentication → Sign In / Providers**, and turn off **Allow new users to sign up**. Keep the Email provider enabled for existing users and admin-created learners. Verify **Create User** with an approved test account before handing off onboarding.
 
 ## Trade-based training
 
@@ -107,7 +109,7 @@ Apply `supabase/migrations/20261124_000005_trade_training.sql` before deploying 
 
 Set `is_wire`, `is_line`, or `is_meter` to true for each applicable trade. Tools with all three fields null are General and included in every pool. False is an explicit non-match. Set multiple fields to true for shared tools.
 
-Learners select a trade at signup and can update it under **Profile → Training Preferences**. General or a disabled trade filter includes all tools. With the filter enabled, all four training modes use that trade's tools plus General tools, including for answer choices. Existing attempts and leaderboard statistics still cover all training history.
+Admins select a learner's trade when creating their account. Learners can update it under **Profile → Training Preferences**. General or a disabled trade filter includes all tools. With the filter enabled, all four training modes use that trade's tools plus General tools, including for answer choices. Existing attempts and leaderboard statistics still cover all training history.
 
 ## Rules preserved from the Streamlit app
 

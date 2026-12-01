@@ -15,6 +15,31 @@ export async function manageUser(id: string, _previous: Result, form: FormData):
   if (!z.uuid().safeParse(id).success) return { kind: "error", message: "Select a valid user." };
 
   const intent = form.get("intent");
+  if (intent === "delete") {
+    if (id === userId) return { kind: "error", message: "You cannot delete your own account." };
+
+    const email = form.get("expected_email");
+    if (typeof email !== "string") return { kind: "error", message: "Refresh Users and confirm the account again." };
+
+    const { data, error } = await supabase.rpc("admin_delete_unused_training_user", {
+      p_user_id: id,
+      p_expected_email: email || null
+    });
+
+    if (error?.code === "PGRST202") {
+      return { kind: "error", message: "Apply the Admin Users deletion migration in Supabase to enable this action." };
+    }
+    if (error) return { kind: "error", message: "The app could not confirm deletion. Refresh Users before trying again." };
+    if (data === "account_changed") return { kind: "error", message: "This account changed or was already deleted. Refresh Users and check the email." };
+    if (data === "ineligible") return { kind: "error", message: "Only learner accounts that have never signed in and have no training history can be deleted." };
+    if (data === "owns_files") return { kind: "error", message: "This account owns files and cannot be deleted here." };
+    if (data !== "deleted") return { kind: "error", message: "The app could not confirm deletion. Refresh Users before trying again." };
+
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/learner-progress");
+    return { kind: "success", message: "User deleted." };
+  }
+
   if (intent === "promote") {
     if (id === userId) return { kind: "error", message: "Your account is already an admin." };
 

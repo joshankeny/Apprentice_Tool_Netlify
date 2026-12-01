@@ -13,7 +13,9 @@ export default async function UsersPage() {
         <div>
           <Link className="admin-back" href="/admin">Back to Admin</Link>
           <h1>Users</h1>
-          <p className="muted">Inactive users retain their training history and lose access to training.</p>
+          <p className="muted">
+            Delete unused learner accounts to correct setup mistakes. Set existing users to Inactive to revoke access and keep their training history.
+          </p>
         </div>
         <Link className="button" href="/admin/users/new">Create User</Link>
       </div>

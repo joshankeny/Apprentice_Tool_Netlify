@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, type FormEvent } from "react";
 import { manageUser } from "./actions";
+import { DeleteUserControl } from "./delete-user-control";
 import { TemporaryPasswordControl } from "./temporary-password-control";
 import type { TrainingUser } from "./user-directory";
 
@@ -15,21 +16,15 @@ export function UserControls({
   const [state, dispatch, pending] = useActionState(manageUser.bind(null, user.id), null);
 
   const canPromote = !isCurrentUser && user.role === "learner" && user.active;
-  const canDelete = !isCurrentUser && user.can_delete;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const data = new FormData(event.currentTarget, submitter);
-    const intent = data.get("intent");
-    if (intent === "promote" || intent === "delete") {
+    if (data.get("intent") === "promote") {
       const account = user.email ? `${user.display_name} (${user.email})` : user.display_name;
-      if (intent === "promote" && !window.confirm(`Grant full Admin access to ${account}?`)) return;
-      if (intent === "delete") {
-        if (!window.confirm(`Permanently delete ${account}? This cannot be undone.`)) return;
-        data.set("expected_email", user.email ?? "");
-      }
+      if (!window.confirm(`Grant full Admin access to ${account}?`)) return;
     }
     startTransition(() => dispatch(data));
   }
@@ -67,16 +62,14 @@ export function UserControls({
               Promote to Admin
             </button>
           )}
-          {canDelete && (
-            <button className="button secondary" name="intent" value="delete" disabled={pending} formNoValidate>
-              Delete User
-            </button>
-          )}
         </div>
         {state && <p className={state.kind === "error" ? "warning" : "muted"} role={state.kind === "error" ? "alert" : "status"}>{state.message}</p>}
       </form>
       {user.role === "learner" && user.active && (
         <TemporaryPasswordControl userId={user.id} displayName={user.display_name} />
+      )}
+      {!isCurrentUser && typeof user.has_training_history === "boolean" && (
+        <DeleteUserControl user={user} disabled={pending} />
       )}
     </div>
   );

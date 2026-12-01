@@ -77,7 +77,7 @@ export function CreateUserForm() {
               <button className="button secondary" type="button" onClick={() => setPassword("")}>Hide Password</button>
             </div>
             <dialog
-              className="card admin-welcome-dialog"
+              className="card admin-dialog"
               ref={welcomeDialog}
               aria-labelledby="welcome-message-title"
               onClose={() => setWelcomeMessage("")}

@@ -9,7 +9,7 @@ export type TrainingUser = {
   email: string | null;
   role: string;
   active: boolean;
-  can_delete: boolean;
+  has_training_history: boolean;
 };
 
 export function UserDirectory({ users, currentUserId }: { users: TrainingUser[]; currentUserId: string }) {

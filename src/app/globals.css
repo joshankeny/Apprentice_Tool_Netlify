@@ -378,19 +378,23 @@
   justify-content: flex-start;
 }
 
-.admin-welcome-dialog {
+.admin-dialog {
   width: min(36rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   color: var(--foreground);
 }
 
-.admin-welcome-dialog::backdrop {
+.admin-dialog::backdrop {
   background: rgb(0 0 0 / 55%);
 }
 
-.admin-welcome-dialog h2,
-.admin-welcome-dialog p {
+.admin-dialog h2,
+.admin-dialog p {
   margin: 0;
+}
+
+.button.danger-button {
+  background: var(--danger);
 }
 
 .admin-photo-field {

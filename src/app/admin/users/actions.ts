@@ -15,31 +15,6 @@ export async function manageUser(id: string, _previous: Result, form: FormData):
   if (!z.uuid().safeParse(id).success) return { kind: "error", message: "Select a valid user." };
 
   const intent = form.get("intent");
-  if (intent === "delete") {
-    if (id === userId) return { kind: "error", message: "You cannot delete your own account." };
-
-    const email = form.get("expected_email");
-    if (typeof email !== "string") return { kind: "error", message: "Refresh Users and confirm the account again." };
-
-    const { data, error } = await supabase.rpc("admin_delete_unused_training_user", {
-      p_user_id: id,
-      p_expected_email: email || null
-    });
-
-    if (error?.code === "PGRST202") {
-      return { kind: "error", message: "Apply the Admin Users deletion migration in Supabase to enable this action." };
-    }
-    if (error) return { kind: "error", message: "The app could not confirm deletion. Refresh Users before trying again." };
-    if (data === "account_changed") return { kind: "error", message: "This account changed or was already deleted. Refresh Users and check the email." };
-    if (data === "ineligible") return { kind: "error", message: "Only learner accounts that have never signed in and have no training history can be deleted." };
-    if (data === "owns_files") return { kind: "error", message: "This account owns files and cannot be deleted here." };
-    if (data !== "deleted") return { kind: "error", message: "The app could not confirm deletion. Refresh Users before trying again." };
-
-    revalidatePath("/admin/users");
-    revalidatePath("/admin/learner-progress");
-    return { kind: "success", message: "User deleted." };
-  }
-
   if (intent === "promote") {
     if (id === userId) return { kind: "error", message: "Your account is already an admin." };
 
@@ -96,6 +71,39 @@ export async function manageUser(id: string, _previous: Result, form: FormData):
   if (error || !data) return { kind: "error", message: "User changes could not be saved. Refresh and try again." };
   revalidatePath("/admin/users");
   return { kind: "success", message: "User changes saved." };
+}
+
+type DeleteUserResult = Result | { kind: "history_changed" };
+
+export async function deleteTrainingUser(
+  id: string, email: string | null, _previous: DeleteUserResult, form: FormData
+): Promise<DeleteUserResult> {
+  const { supabase, userId } = await requireAdmin();
+  if (!z.uuid().safeParse(id).success || id === userId) {
+    return { kind: "error", message: "Select another account to delete." };
+  }
+
+  const { data, error } = await supabase.rpc("admin_delete_training_user", {
+    p_user_id: id,
+    p_expected_email: email || null,
+    p_confirm_history: form.get("confirm_history") === "true"
+  });
+
+  if (error) return { kind: "error", message: "Deletion could not be confirmed. Refresh Users and try again." };
+  if (data === "account_changed") {
+    return { kind: "error", message: "This account changed or was already deleted. Refresh Users and check the email." };
+  }
+  if (data === "history_changed") {
+    return { kind: "history_changed" };
+  }
+  if (data === "owns_files") {
+    return { kind: "error", message: "This account owns files in Supabase Storage. Reassign the files before deleting the user." };
+  }
+  if (data !== "deleted") return { kind: "error", message: "Deletion could not be confirmed. Refresh Users and try again." };
+
+  revalidatePath("/admin/users");
+  revalidatePath("/admin/learner-progress");
+  return { kind: "success", message: "User deleted." };
 }
 
 type TemporaryPasswordResult = { password: string } | { error: string };

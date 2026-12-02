@@ -13,6 +13,7 @@ Sign in with an active admin account and open **Admin** in the top menu. Routine
 | Admin page | What you can do |
 | --- | --- |
 | **Manage Tools** | Search the catalog, add tools to existing active families, edit tool details and trade eligibility, and upload or replace photos. |
+| **Manage Tool Families** | Add or rename a family and choose its tools. Selecting a tool replaces its previous family. Clearing a current member leaves it unassigned. |
 | **Manage Scenarios** | Add or edit a use case, select all accepted tools, and publish or archive the scenario. |
 | **Manage Users** | Search by name or email, filter by account status, create learners, update display names, manage access, reset passwords, and promote admins. |
 | **View Learner Progress** | Filter by learner name, trade, or status. Review last sign-in, last attempt, quiz accuracy, quiz attempts, flashcard reviews, and mastery by trade and overall. **Export CSV** exports the filtered rows. The page shows Pacific Time and the CSV uses UTC. |
@@ -39,7 +40,7 @@ Sign in with an active admin account and open **Admin** in the top menu. Routine
 
 ## Handoff checklist
 
-- Promote the incoming app admin and have them sign in to confirm they can open all four Admin pages. Review account creation, password reset, and the Learner Progress export together using a designated test learner.
+- Promote the incoming app admin and have them sign in to confirm they can open all five Admin pages. Review account creation, password reset, and the Learner Progress export together using a designated test learner.
 - Have the incoming technical maintainer confirm access to this GitHub repository, the [Vercel project](https://vercel.com/joshankeny/apprentice-tool), and the existing Supabase project. Record the project owner and backup contact in your internal handoff notes.
 - Confirm who handles production deployments, Supabase migrations, Storage issues, and account recovery for admins.
 
@@ -73,6 +74,7 @@ Keep Vercel pointed at the existing production Supabase project so accounts, cat
 | **Admin** menu is missing | Confirm that the signed-in account is active and has the `admin` role. Refresh after promotion. |
 | **Delete User** is available only for accounts without training history, or is missing for other accounts | Confirm Vercel is running the intended revision and the production database has [the current account-deletion migration](supabase/migrations/20261201_000008_admin_delete_users.sql). The control is unavailable on the signed-in admin's own row. |
 | **Create User** or **Set Temporary Password** reports a missing key | Verify that `SUPABASE_SECRET_KEY` is configured for the correct Vercel environment and matches its Supabase project. Redeploy after changing it. |
+| Tool family changes fail to save | Verify the [tool family management migration](supabase/migrations/20261202_000009_admin_tool_families.sql) is applied. |
 | Learner Progress fails to load | Verify the [learner progress migration](supabase/migrations/20261124_000006_learner_progress.sql) is applied. |
 | Leaderboard fails to load | Verify the [leaderboard migration](supabase/migrations/20261123_000003_leaderboard.sql) is applied. |
 

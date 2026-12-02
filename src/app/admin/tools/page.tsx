@@ -37,7 +37,10 @@ export default async function AdminToolsPage({
           <h1>Tool Catalog</h1>
           <p className="muted">Add tools, update details, and manage training photos.</p>
         </div>
-        <Link href="/admin/tools/new" className="button">Add Tool</Link>
+        <div className="admin-actions">
+          <Link href="/admin/tool-families" className="button secondary">Manage Tool Families</Link>
+          <Link href="/admin/tools/new" className="button">Add Tool</Link>
+        </div>
       </div>
       {saved === "edited" && <p className="admin-save-status" role="status">Tool changes saved.</p>}
       {saved === "added" && <p className="admin-save-status" role="status">Tool added.</p>}

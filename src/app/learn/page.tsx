@@ -133,7 +133,7 @@ export default async function LearnPage() {
 
         {leaderboardError ? (
           <div className="card warning">
-            Leaderboard setup is not complete yet. Run the v0.3 Supabase migration and refresh this page.
+            The leaderboard could not load. Refresh to try again or contact an app admin.
           </div>
         ) : (
           <LeaderboardTable

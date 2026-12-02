@@ -1,243 +1,79 @@
-# Apprentice Tool Training
+# Tacoma Power Apprentice Tool Training
 
-React / Next.js rebuild of the Apprentice Tool Training prototype using Supabase PostgreSQL, Auth, and Storage instead of Snowflake Streamlit.
+[Open the training app](https://apprentice-tool.vercel.app/login)
 
-## Version 0.1 goal
+Apprentices practice tool identification with **Flashcards**, **Comprehensive Quiz**, **Tool Family Quiz**, and **Scenario Quiz**. **Home** shows personal training stats and the leaderboard. **Profile** contains password, leaderboard visibility, appearance, and trade preferences. When a learner turns on **Only show tools for my trade**, training uses tools assigned to their trade plus General tools.
 
-This starter proves the new architecture:
+The production app runs on Vercel. The Next.js app lives at the root of this GitHub repository. Supabase holds accounts, the catalog, tool photos, and training history.
 
-1. authenticate a learner/admin
-2. manage tools through `/admin/tools`
-3. upload tool images to Supabase Storage
-4. run a server-validated Tool Family Quiz
-5. record attempts in PostgreSQL
-6. calculate basic learner metrics from attempts
+## Admin quick start
 
-## Stack
+Sign in with an active admin account and open **Admin** in the top menu. Routine work happens in the app.
 
-- Next.js / React
-- TypeScript
-- Supabase PostgreSQL
-- Supabase Auth
-- Supabase Storage
+| Admin page | What you can do |
+| --- | --- |
+| **Manage Tools** | Search the catalog, add tools to existing active families, edit tool details and trade eligibility, and upload or replace photos. |
+| **Manage Scenarios** | Add or edit a use case, select all accepted tools, and publish or archive the scenario. |
+| **Manage Users** | Search by name or email, filter by account status, create learners, update display names, manage access, reset passwords, and promote admins. |
+| **View Learner Progress** | Filter by learner name, trade, or status. Review last sign-in, last attempt, quiz accuracy, quiz attempts, flashcard reviews, and mastery by trade and overall. **Export CSV** exports the filtered rows. The page shows Pacific Time and the CSV uses UTC. |
 
-## Setup
+### Onboard a learner
 
-### 1. Create a Supabase project
+1. Open **Admin → Manage Users → Create User**. Enter the learner's display name, work email, and trade.
+2. After creating the account, select **View Welcome Message → Copy Message** before leaving the page or hiding the password.
+3. Share the message directly with the learner through an approved private channel. The message includes the sign-in link, work email, temporary password, and instructions for **Profile → Change Password**.
 
-Copy `.env.example` to `.env.local` and fill in:
+### Manage access and passwords
 
-```text
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
-```
+- **Set Temporary Password** immediately replaces an active learner's password. Copy it while it is visible and share it privately. It stays valid until changed.
+- **Send Password Reset** uses Supabase recovery email. Use it when recovery email delivery is configured and tested.
+- **Promote to Admin** grants full app admin access to an active learner. They can refresh the app to see the Admin menu.
+- To revoke access and preserve training history, set **Account status** to **Inactive** and select **Save**.
+- **Delete User** permanently removes another account and its training history after confirmation. Use **Inactive** for routine offboarding. If deletion is blocked because the account owns Storage files, the Supabase maintainer needs to reassign those files first.
 
-### 2. Apply the database migration
+### Publish training content
 
-Use the Supabase CLI:
+- **Tools** accept JPEG, PNG, WebP, or GIF photos up to 4 MB. Use **Draft** while preparing content, **Published** when it is ready for training, and **Archived** to remove it from future training while retaining past attempts. Set all trade fields to **Unset** for a General tool, or select **Yes** for each applicable trade.
+- **Scenarios** need at least one published tool among their accepted answers before publishing. A scenario also needs enough eligible tools to build incorrect answer choices.
+- **Tool Family Quiz** needs four eligible published tools with photos in the same family. Check the learner's trade filter if a family is missing.
 
-```bash
-supabase link --project-ref YOUR_PROJECT_REF
-supabase db push
-```
+## Handoff checklist
 
-Or run `supabase/migrations/20261118_000001_initial_schema.sql` in the Supabase SQL Editor.
+- Promote the incoming app admin and have them sign in to confirm they can open all four Admin pages. Review account creation, password reset, and the Learner Progress export together using a designated test learner.
+- Have the incoming technical maintainer confirm access to this GitHub repository, the [Vercel project](https://vercel.com/joshankeny/apprentice-tool), and the existing Supabase project. Record the project owner and backup contact in your internal handoff notes.
+- Confirm who handles production deployments, Supabase migrations, Storage issues, and account recovery for admins.
 
-### 3. Create a development user
+## Technical maintenance
 
-Create a user in Supabase Authentication using email/password. The signup trigger creates a `profiles` record automatically.
+### Local development
 
-Make your own account an admin once:
+Use Node.js 22 or newer. Copy [`.env.example`](.env.example) to `.env.local` and fill in the values for the development Supabase project.
 
-```sql
-update public.profiles
-set role = 'admin',
-    display_name = 'Josh Ankeny'
-where id = (
-    select id from auth.users where email = 'YOUR_EMAIL'
-);
-```
-
-### 4. Install and run
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public client key for the same project |
+| `SUPABASE_SECRET_KEY` | Server-only key for **Create User** and **Set Temporary Password**. Set it as a sensitive variable in Vercel. |
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000/login`.
+Open [localhost:3000/login](http://localhost:3000/login). Run `npm run typecheck` and `npm run build` before releasing changes.
 
-### 5. Add initial content
+For a fresh development database, apply the [Supabase migrations](supabase/migrations) in filename order. [`supabase/seed.sql`](supabase/seed.sql) adds sample tool families. Create a test user in Supabase Auth and set that user's `public.profiles.role` to `admin` to bootstrap the first admin.
 
-Run `supabase/seed.sql` or create tool families manually. Then go to `/admin/tools/new` and add at least four published tools with images in the same family.
+### Production updates
 
-Open `/learn/family-quiz` to test the first training mode.
+Keep Vercel pointed at the existing production Supabase project so accounts, catalog content, photos, and training history carry forward. Use the repository root for the Vercel build. Apply any required pending Supabase migrations before deploying code that uses them. Confirm which migrations are already applied first, especially if earlier versions were installed through the SQL Editor.
 
-## Tool catalog handoff
+| Symptom | What to check |
+| --- | --- |
+| **Admin** menu is missing | Confirm that the signed-in account is active and has the `admin` role. Refresh after promotion. |
+| **Delete User** is available only for accounts without training history, or is missing for other accounts | Confirm Vercel is running the intended revision and the production database has [the current account-deletion migration](supabase/migrations/20261201_000008_admin_delete_users.sql). The control is unavailable on the signed-in admin's own row. |
+| **Create User** or **Set Temporary Password** reports a missing key | Verify that `SUPABASE_SECRET_KEY` is configured for the correct Vercel environment and matches its Supabase project. Redeploy after changing it. |
+| Learner Progress fails to load | Verify the [learner progress migration](supabase/migrations/20261124_000006_learner_progress.sql) is applied. |
+| Leaderboard fails to load | Verify the [leaderboard migration](supabase/migrations/20261123_000003_leaderboard.sql) is applied. |
 
-Sign in with an active admin account and open **Admin → Manage Tools**.
-
-- Use search and the status filter to find a tool. The catalog shows its current photo, family, and publish status.
-- Select **Edit** to update the tool or choose a new photo. Select **Add Tool** to create a record in an existing active family.
-- Photos can be JPEG, PNG, WebP, or GIF, up to 4 MB. The form previews the selected photo before saving.
-- Use **Draft** while preparing a tool, **Published** when it is ready for training, and **Archived** to remove it from future training rounds while preserving its attempt history.
-
-Routine tool and photo updates are saved from the web app.
-
-## Admin handoff
-
-- **Tools** opens the existing catalog and photo editor.
-- **Scenarios** lets admins add or edit a use case, select all correct tools, and choose Draft, Published, or Archived. Publishing requires at least one published tool. Quiz generation also needs enough other tools to build answer choices.
-- **Users** lets admins change display names and account status. Deactivation preserves history and blocks app and training access. An admin cannot deactivate their own account.
-- **Delete User** opens a confirmation showing the account’s name and email. For accounts with training history, the dialog warns that deletion also permanently removes training records and progress. Admins can delete other accounts. Apply `supabase/migrations/20261201_000008_admin_delete_users.sql` before deploying this action.
-- **Create User** adds a learner using their display name, work email, and trade. Before hiding the password or leaving the page, open **View Welcome Message** and select **Copy Message**. Paste the message into an email to the learner. It includes their work email, temporary password, sign-in link, and instructions to change the password in **Profile → Change Password**.
-- **Promote to Admin** grants full admin access to an active learner. Confirm the account before promoting it. The learner can refresh the app to see the Admin menu.
-- **Set Temporary Password** replaces the password for an active learner and shows the generated password once. Share it directly with the learner through an approved private channel. After signing in, they can replace it under **Profile → Change Password**. The temporary password remains valid until it is changed.
-- **Send Password Reset** remains available for projects with working recovery email delivery.
-
-### One-time deployment setup
-
-1. Apply `supabase/migrations/20261124_000004_admin_management.sql` to the existing Supabase project before deploying the app changes.
-2. For account creation and direct admin resets, set a Supabase secret key from **Project Settings → API Keys** as the sensitive, server-only Vercel variable `SUPABASE_SECRET_KEY`. If direct admin resets already work, reuse the configured key.
-3. For email resets, in Supabase **Authentication → URL Configuration**, add `https://apprentice-tool.vercel.app/auth/reset-password` to **Redirect URLs**. Also add the exact preview URL with that path if testing password reset on a Vercel preview.
-4. If you use email resets, after deployment edit the **Reset Password** email template in Supabase **Authentication → Email Templates**. Use `{{ .RedirectTo }}?token_hash={{ .TokenHash }}` as the reset button link. This sends the user directly to the reset form, where the app checks the link when the user submits a new password.
-5. To test email resets, request a fresh email from **Admin → Users → Send Password Reset** for an approved test account. Test that the user can set a password and sign in with it.
-6. To make access admin-managed, open the existing Supabase project, go to **Authentication → Sign In / Providers**, and turn off **Allow new users to sign up**. Keep the Email provider enabled for existing users and admin-created learners. Verify **Create User** with an approved test account before handing off onboarding.
-
-## Trade-based training
-
-Apply `supabase/migrations/20261124_000005_trade_training.sql` before deploying this feature. The migration adds learner preferences and nullable boolean trade fields on `public.tools`. Existing learners default to General with the filter off.
-
-Set `is_wire`, `is_line`, or `is_meter` to true for each applicable trade. Tools with all three fields null are General and included in every pool. False is an explicit non-match. Set multiple fields to true for shared tools.
-
-Admins select a learner's trade when creating their account. Learners can update it under **Profile → Training Preferences**. General or a disabled trade filter includes all tools. With the filter enabled, all four training modes use that trade's tools plus General tools, including for answer choices. Existing attempts and leaderboard statistics still cover all training history.
-
-## Rules preserved from the Streamlit app
-
-### Mastery
-
-- at least 3 attempts
-- at least 80% accuracy
-- latest attempt correct
-
-### Adaptive learning
-
-| Status | Weight |
-|---|---:|
-| Needs Review | 4 |
-| New | 3 |
-| Learning | 2 |
-| Mastered | 1 |
-
-The app assigns each tool a learning status for the signed-in learner using their attempt count, accuracy, and most recent result.
-
-### XP
-
-- Flashcard known: 10
-- Quiz correct: 20
-- Scenario correct: 30
-- Mastery bonus: 100
-- 500 XP per level
-
-## Why `quiz_questions` exists
-
-The Streamlit app could safely keep the correct answer in Python session state. A React browser cannot safely receive the correct answer before submission because browser state is inspectable.
-
-The server therefore stores the correct answer in a short-lived `quiz_questions` row. React receives only the prompt and choices. The submit API validates the answer, records the attempt, and then returns the result.
-
-## Next porting order
-
-1. finish admin Tool edit/archive/replace-image flows
-2. tool-family admin
-3. Flashcards
-4. Comprehensive Quiz
-5. scenario admin
-6. Scenario Quiz
-7. detailed mastery / Needs Review
-8. daily streaks
-9. leaderboard + opt-in
-10. Snowflake content migration scripts
-11. Microsoft Entra ID authentication
-12. Emily UAT and handoff
-
-See `docs/STREAMLIT_TO_REACT_MAP.md` for the translation map.
-
-## Version 0.2 - all four training modes
-
-Version 0.2 adds the remaining learner modes from the latest Streamlit application:
-
-- Flashcards
-- Comprehensive Quiz
-- Tool Family Quiz
-- Scenario Quiz
-
-### Required Supabase migration
-
-If your Version 0.1 schema is already running, apply:
-
-```text
-supabase/migrations/20261123_000002_add_quiz_modes.sql
-```
-
-This extends `quiz_questions` so text-answer and scenario questions can keep the correct answer on the server until submission.
-
-### Flashcards
-
-- image first
-- Reveal Answer is client-side
-- formal name, common name, use, location, and family
-- Review Again records an incorrect self-rating
-- I Knew It records a correct self-rating
-- adaptive tool selection
-
-### Comprehensive Quiz
-
-Builds any valid question type supported by the tool's data:
-
-- formal name
-- common name
-- location
-- tool family
-- scenario
-
-Name distractors prefer the same tool family and fall back to other families only when needed. Attribute questions prefer distinct values from the same family before using values from other families.
-
-### Scenario Quiz
-
-- uses only published scenarios linked to valid tools
-- excludes every other correct tool for the selected scenario from distractors
-- prefers wrong tools from the correct tool's family
-- falls back to other families when necessary
-
-### Answer security
-
-For Comprehensive and Scenario Quiz, the browser receives the prompt and answer choices but not the correct answer. The correct answer lives in the short-lived `quiz_questions` row and is checked by `/api/quiz/submit`.
-
-### Routes
-
-```text
-/learn/flashcards
-/learn/quiz
-/learn/family-quiz
-/learn/scenario-quiz
-```
-
-## v0.3 - Opt-in training leaderboard
-
-v0.3 restores the learner leaderboard from the Streamlit prototype.
-
-Features:
-- `Show me on the leaderboard` preference saved to `profiles.leaderboard_opt_in`
-- only active, opted-in learners are returned
-- ranking by tools mastered, then accuracy, then attempts, then display name
-- current streak shown using Pacific Time activity dates
-- current learner highlighted with `← YOU`
-- top five shown by default with a Show All control
-- raw profiles and attempts remain protected by RLS; the UI reads a restricted aggregate RPC
-
-### Upgrade from v0.2
-
-1. Run `APPLY_V0_3_MIGRATION.sql` in the Supabase SQL Editor.
-2. Replace/update the application files with this version.
-3. Restart the local app with `npm.cmd run dev` on the City Windows workstation.
-4. Open `/learn` and test the leaderboard toggle both on and off.
+For admin-managed enrollment, keep the Supabase Email provider enabled and turn off **Allow new users to sign up**. If enabling recovery emails, configure delivery, allow `https://apprentice-tool.vercel.app/auth/reset-password` in Supabase Auth redirect URLs, and use `{{ .RedirectTo }}?token_hash={{ .TokenHash }}` as the reset link in the **Reset Password** template. For a preview, allow its exact reset URL as well. Verify delivery and sign-in with a designated test account.
